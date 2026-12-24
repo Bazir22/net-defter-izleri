@@ -31,7 +31,7 @@ function Notebook() {
   const last = data.graph.at(-1);
   const changeType = (value: ExamType) => navigate({ search: { type: value } });
   return <div className="notebook-shell">
-    <header className="topbar"><div className="brand"><BookOpen size={23} strokeWidth={1.7} /><span>net defteri<span className="brand-dot">.</span></span></div><span className="topbar-note"><LockKeyhole size={13} /> Herkese açık defter · PIN ile düzenleme</span><span className="edition">DENEME GÜNLÜĞÜ</span></header>
+    <header className="topbar"><div className="brand"><BookOpen size={23} strokeWidth={1.7} /><span>net defteri<span className="brand-dot">.</span></span></div><nav style={{ display: 'flex', gap: 14, fontWeight: 700 }}><a href="/okuma">Okuma</a><a href="/yanlislar">Yanlış Defteri</a></nav><span className="topbar-note"><LockKeyhole size={13} /> Herkese açık defter · PIN ile düzenleme</span><span className="edition">DENEME GÜNLÜĞÜ</span></header>
     <main className="notebook">
       <div className="margin-line" aria-hidden="true" />
       <div className="page-content">

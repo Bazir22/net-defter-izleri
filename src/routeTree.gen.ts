@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OkumaRouteImport } from './routes/okuma'
+import { Route as YanlislarRouteImport } from './routes/yanlislar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OkumaRoute = OkumaRouteImport.update({
+  id: '/okuma',
+  path: '/okuma',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YanlislarRoute = YanlislarRouteImport.update({
+  id: '/yanlislar',
+  path: '/yanlislar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/okuma': typeof OkumaRoute
+  '/yanlislar': typeof YanlislarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/okuma': typeof OkumaRoute
+  '/yanlislar': typeof YanlislarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/okuma': typeof OkumaRoute
+  '/yanlislar': typeof YanlislarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/okuma' | '/yanlislar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/okuma' | '/yanlislar'
+  id: '__root__' | '/' | '/okuma' | '/yanlislar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OkumaRoute: typeof OkumaRoute
+  YanlislarRoute: typeof YanlislarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/okuma': {
+      id: '/okuma'
+      path: '/okuma'
+      fullPath: '/okuma'
+      preLoaderRoute: typeof OkumaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/yanlislar': {
+      id: '/yanlislar'
+      path: '/yanlislar'
+      fullPath: '/yanlislar'
+      preLoaderRoute: typeof YanlislarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OkumaRoute: OkumaRoute,
+  YanlislarRoute: YanlislarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

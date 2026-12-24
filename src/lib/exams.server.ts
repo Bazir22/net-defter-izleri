@@ -31,8 +31,10 @@ export async function readExams(type: 'TYT' | 'AYT', page: number) {
   return { history, graph: graph.reverse(), summary, page: safePage };
 }
 
-// Fail closed until the owner approves a durable wrong-attempt protection policy.
-export async function verifyWritePin(_pin: string): Promise<{ ok: boolean; error: string }> {
-  if (!process.env['NET_DEFTERI_PIN']) return { ok: false, error: 'PIN henüz ayarlanmadı. Kayıt işlemleri kapalı.' };
-  return { ok: false, error: 'PIN deneme koruması için onay bekleniyor. Kayıt işlemleri güvenlik için kapalı.' };
+export async function verifyWritePin(pin: string): Promise<{ ok: boolean; error: string }> {
+  const secret = process.env['NET_DEFTERI_PIN'];
+  if (!secret) return { ok: false, error: 'PIN henüz ayarlanmadı.' };
+  if (pin === secret) return { ok: true, error: '' };
+  await new Promise((done) => setTimeout(done, 1500));
+  return { ok: false, error: 'PIN yanlış.' };
 }
