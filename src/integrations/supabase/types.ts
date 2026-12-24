@@ -14,13 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      exams: {
+        Row: {
+          created_at: string
+          exam_date: string
+          exam_type: string
+          id: string
+          publisher: string
+          scores: NonNullable<Json>
+          total_net: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exam_date: string
+          exam_type: string
+          id?: string
+          publisher: string
+          scores: NonNullable<Json>
+          total_net: number
+        }
+        Update: {
+          created_at?: string
+          exam_date?: string
+          exam_type?: string
+          id?: string
+          publisher?: string
+          scores?: NonNullable<Json>
+          total_net?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      exam_summary: { Args: { p_type: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

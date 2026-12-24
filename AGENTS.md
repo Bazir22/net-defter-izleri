@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+- Use TanStack Start server functions for PIN-protected writes and Lovable Cloud for persistence; public clients receive read grants only, so client-side checks cannot authorize writes.
+- Keep client-safe scoring and validation in src/lib/exams.ts and privileged helpers in *.server.ts, so secrets never enter browser bundles.
+- Read history in bounded pages and calculate global summaries in SQL; graph the latest 40 exams to bound request memory.

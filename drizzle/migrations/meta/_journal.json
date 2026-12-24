@@ -1,5 +1,20 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798093531605,
+      "tag": "0000_create_exam_notebook",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798093753717,
+      "tag": "0001_restrict_exam_writes_to_server",
+      "breakpoints": true
+    }
+  ]
 }

@@ -1,23 +1,79 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
+import { Plus, ArrowUpRight, BookOpen, LockKeyhole, Trash2, ChevronLeft, ChevronRight, Pencil, X, Check, ChartNoAxesCombined } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { SUBJECTS, net, totalNet, formatNet, formatDate, examSchema, type ExamType, type Scores, type Exam } from '@/lib/exams';
+import { examsQuery } from '@/lib/exams.query';
+import { addExam, removeExam } from '@/lib/exams.functions';
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
+export const Route = createFileRoute('/')({
+  validateSearch: z.object({ type: z.string().optional(), subject: z.string().optional(), page: z.number().optional() }),
+  loaderDeps: ({ search }) => ({ type: search.type === 'AYT' ? 'AYT' as const : 'TYT' as const, page: Math.max(1, Math.min(100000, Math.floor(search.page || 1))) }),
+  loader: async ({ context, deps }) => { await context.queryClient.ensureQueryData(examsQuery(deps.type, deps.page)); },
+  head: () => ({ meta: [{ title: 'Net Defteri · Deneme takibin, kendi sayfanda' }, { name: 'description', content: 'TYT ve AYT sayısal denemelerini kaydet, netlerini takip et.' }, { property: 'og:title', content: 'Net Defteri' }, { property: 'og:description', content: 'Her deneme, bir adım ileri.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  pendingComponent: () => <div className="loading-page">Defterin açılıyor…</div>,
+  errorComponent: () => <LoadError />,
+  notFoundComponent: () => <LoadError />,
+  component: Notebook,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+function LoadError() { const router = useRouter(); return <div className="loading-page"><h1>Defter yüklenemedi.</h1><button className="ink-button" onClick={() => router.invalidate()}>Yeniden dene</button></div>; }
+function Notebook() {
+  const search = Route.useSearch(); const navigate = Route.useNavigate();
+  const type: ExamType = search.type === 'AYT' ? 'AYT' : 'TYT';
+  const page = Math.max(1, Math.min(100000, Math.floor(search.page || 1)));
+  const subject = SUBJECTS[type].some((s) => s.name === search.subject) ? search.subject! : 'Toplam';
+  const { data } = useSuspenseQuery(examsQuery(type, page));
+  const [adding, setAdding] = useState(false); const [deleting, setDeleting] = useState<Exam | null>(null);
+  const [ready, setReady] = useState(false); useEffect(() => setReady(true), []);
+  const last = data.graph.at(-1);
+  const changeType = (value: ExamType) => navigate({ search: { type: value } });
+  return <div className="notebook-shell">
+    <header className="topbar"><div className="brand"><BookOpen size={23} strokeWidth={1.7} /><span>net defteri<span className="brand-dot">.</span></span></div><span className="topbar-note"><LockKeyhole size={13} /> Herkese açık defter · PIN ile düzenleme</span><span className="edition">DENEME GÜNLÜĞÜ</span></header>
+    <main className="notebook">
+      <div className="margin-line" aria-hidden="true" />
+      <div className="page-content">
+        <section className="intro"><div><div className="eyebrow"><span className="tiny-line" /> SENİN EMEĞİN, SENİN YOLCULUĞUN</div><h1>Her deneme, <span className="highlight">bir adım ileri.</span></h1><p>Netlerini not al. Gelişimini gör. Kendi yolunda devam et.</p></div><button className="ink-button" disabled={!ready} onClick={() => setAdding(true)}><Plus size={19} /> Deneme ekle</button></section>
+        <nav className="exam-tabs" aria-label="Deneme türü"><button className={type === 'TYT' ? 'active' : ''} onClick={() => changeType('TYT')}>TYT <span>Temel Yeterlilik</span></button><button className={type === 'AYT' ? 'active' : ''} onClick={() => changeType('AYT')}>AYT <span>Sayısal</span></button><span className="tabs-note">küçük adımlar, büyük farklar ↗</span></nav>
+        <section className="stats" aria-label="Net özeti">
+          <div className="stat"><div className="stat-label">SON DENEME <Pencil size={16} /></div><div className="stat-number">{last ? formatNet(last.total_net) : '—'}<span>net</span></div><p>{last ? `${last.publisher} · ${formatDate(last.exam_date)}` : 'İlk sayfa seni bekliyor'}</p></div>
+          <div className="stat"><div className="stat-label">ORTALAMA NET <ChartNoAxesCombined size={17} /></div><div className="stat-number">{data.summary.count ? formatNet(data.summary.average) : '—'}<span>net</span></div><p>Tüm {type} denemelerinin ortalaması</p></div>
+          <div className="stat best-stat"><div className="stat-label">EN YÜKSEK NET <ArrowUpRight size={18} /></div><div className="stat-number"><span className="highlight">{data.summary.count ? formatNet(data.summary.best) : '—'}</span><span>net</span></div><p>Kendinle yarış, kendini geç.</p><span className="stat-star" aria-hidden="true">✳</span></div>
+        </section>
+        <section className="graph-layout"><div className="graph-panel"><div className="section-heading"><div><h2>Netlerin nasıl gidiyor?</h2><p>{data.summary.count > 40 ? 'Son 40 deneme' : 'Denemeden denemeye gelişimin'}</p></div><span className="pencil-note">bir çizgi, bir hikâye.</span></div><div className="subject-tabs" aria-label="Grafik dersi">{['Toplam', ...SUBJECTS[type].map((s) => s.name)].map((name) => <button key={name} className={subject === name ? 'selected' : ''} onClick={() => navigate({ search: (prev) => ({ ...prev, subject: name }) })}>{name}</button>)}</div><NetGraph exams={data.graph} type={type} subject={subject} /></div>
+        <aside className="sticky-note"><div className="tape" /><span className="note-index">KENDİME NOT</span><h3>Net hesabı<br />aslında çok basit.</h3><div className="formula">Doğru <span>−</span> <div>Yanlış<hr />4</div></div><p>4 yanlış, 1 doğruyu götürür.<br />Boşlar netini etkilemez.</p><div className="note-divider" /><p className="hand-note">Bir deneme seni tanımlamaz.<br />Devam etmek tanımlar.</p><span className="note-arrow" aria-hidden="true">↗</span></aside></section>
+        <section className="history"><div className="section-heading"><div><h2>Geçmiş sayfalar</h2><p>Her denemenin burada bir yeri var.</p></div><span className="count-label">{data.summary.count} DENEME</span></div>
+        {data.history.length ? <><div className="history-table"><div className="history-table-head"><span>TARİH / YAYIN</span>{SUBJECTS[type].map((s) => <span key={s.name}>{s.name}</span>)}<span>TOPLAM</span><span /></div>{data.history.map((exam) => <div className="history-row" key={exam.id}><div><strong>{exam.publisher}</strong><span>{new Date(`${exam.exam_date}T12:00:00`).toLocaleDateString('tr-TR')}</span></div>{SUBJECTS[type].map((s) => <span className="lesson-net" key={s.name} data-label={s.name}>{formatNet(net(exam.scores[s.name]!))}</span>)}<strong className="row-total">{formatNet(exam.total_net)} <small>net</small></strong><button className="delete-button" aria-label={`${exam.publisher} denemesini sil`} onClick={() => setDeleting(exam)}><Trash2 size={17} /></button></div>)}</div><div className="pagination"><button disabled={data.page <= 1} onClick={() => navigate({ search: (prev) => ({ ...prev, page: data.page - 1 }) })}><ChevronLeft size={16} /> Önceki</button><span>{data.page} / {Math.max(1, Math.ceil(data.summary.count / 8))}</span><button disabled={data.page * 8 >= data.summary.count} onClick={() => navigate({ search: (prev) => ({ ...prev, page: data.page + 1 }) })}>Sonraki <ChevronRight size={16} /></button></div></> : <div className="empty-history"><div className="empty-book"><BookOpen size={29} strokeWidth={1.3} /></div><h3>Henüz bir {type} denemen yok.</h3><p>İlk denemeni ekle, bu sayfayı birlikte dolduralım.</p><button className="text-button" onClick={() => setAdding(true)}><Plus size={15} /> İlk denemeni ekle</button></div>}</section>
+        <footer className="page-footer"><span><LockKeyhole size={13} /> Veriler herkese açık. Ekleme ve silme için PIN gerekir.</span><span className="hand-note">Bugünün emeği, yarının neti.</span></footer>
+      </div>
+    </main><div className="bottom-caption">NET DEFTERİ <span>•</span> HER SAYFA YENİ BİR BAŞLANGIÇ</div>
+    <ExamDialog open={adding} onClose={() => setAdding(false)} initialType={type} />
+    <DeleteDialog exam={deleting} onClose={() => setDeleting(null)} />
+  </div>;
+}
+function NetGraph({ exams, type, subject }: { exams: Exam[]; type: ExamType; subject: string }) {
+  const max = subject === 'Toplam' ? (type === 'TYT' ? 120 : 80) : (SUBJECTS[type].find((s) => s.name === subject)?.max ?? 40);
+  const min = -max / 4; const width = 680; const height = 230;
+  const x = (i: number) => exams.length === 1 ? width / 2 : 25 + i * (width - 50) / Math.max(1, exams.length - 1);
+  const y = (v: number) => 15 + (max - v) * (height - 35) / (max - min);
+  const value = (exam: Exam) => subject === 'Toplam' ? exam.total_net : net(exam.scores[subject]!);
+  const marks = [max, max * .75, max * .5, max * .25, 0, min];
+  return <div className="graph"><div className="graph-axis">{marks.map((mark) => <span key={mark}>{formatNet(mark)}</span>)}</div><div className="graph-drawing"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${type} ${subject} net grafiği`} preserveAspectRatio="none">{marks.map((mark) => <line key={mark} x1="0" x2={width} y1={y(mark)} y2={y(mark)} className="grid-rule" />)}{exams.length > 1 && <polyline points={exams.map((exam, i) => `${x(i)},${y(value(exam))}`).join(' ')} className="graph-line" />}{exams.map((exam, i) => <circle key={exam.id} cx={x(i)} cy={y(value(exam))} r="4.5" className="graph-dot"><title>{exam.publisher} · {formatDate(exam.exam_date)} · {formatNet(value(exam))} net</title></circle>)}</svg>{!exams.length && <div className="graph-empty"><ChartNoAxesCombined size={28} strokeWidth={1.4} /><strong>Çizgin ilk denemenle başlayacak.</strong><span>Her yeni net, yolculuğuna bir nokta ekler.</span></div>}<div className="x-axis">{exams.length ? [exams[0]!, ...(exams.length > 1 ? [exams.at(-1)!] : [])].map((exam) => <span key={exam.id}>{formatDate(exam.exam_date)}</span>) : <span>DENEMELERİN</span>}</div></div></div>;
+}
+const blankScores = (type: ExamType): Scores => Object.fromEntries(SUBJECTS[type].map((s) => [s.name, { correct: 0, wrong: 0 }]));
+function ExamDialog({ open, onClose, initialType }: { open: boolean; onClose: () => void; initialType: ExamType }) {
+  const [type, setType] = useState(initialType); const [scores, setScores] = useState<Scores>(blankScores(initialType)); const [date, setDate] = useState(''); const [publisher, setPublisher] = useState(''); const [pin, setPin] = useState(''); const [error, setError] = useState('');
+  const queryClient = useQueryClient(); const save = useServerFn(addExam);
+  const mutation = useMutation({ mutationFn: save, onSuccess: async (result) => { setPin(''); if (!result.ok) { setError(result.error); return; } await queryClient.invalidateQueries({ queryKey: ['exams'] }); onClose(); }, onError: () => { setPin(''); setError('Kayıt tamamlanamadı. Yeniden dene.'); } });
+  useEffect(() => { if (open) { setType(initialType); setScores(blankScores(initialType)); setDate(new Date().toLocaleDateString('en-CA')); setPublisher(''); setPin(''); setError(''); } else setPin(''); }, [open, initialType]);
+  const submit = (event: React.FormEvent) => { event.preventDefault(); const parsed = examSchema.safeParse({ exam_type: type, exam_date: date, publisher, scores }); if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Bilgileri kontrol et.'); return; } setError(''); mutation.mutate({ data: { exam: parsed.data, pin } }); };
+  return <Dialog open={open} onOpenChange={(value) => { if (!value && !mutation.isPending) onClose(); }}><DialogContent className="notebook-dialog"><DialogHeader><DialogTitle className="dialog-title">Yeni bir sayfa aç.</DialogTitle><DialogDescription>Denemeni not al, netlerini otomatik hesaplayalım.</DialogDescription></DialogHeader><form onSubmit={submit}><div className="form-type">{(['TYT', 'AYT'] as const).map((item) => <button type="button" key={item} className={type === item ? 'active' : ''} onClick={() => { setType(item); setScores(blankScores(item)); }}>{item}{item === 'AYT' ? ' Sayısal' : ''}</button>)}</div><div className="form-details"><label>Tarih<input required type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label><label>Yayın<input required placeholder="Örn. 345 Yayınları" maxLength={100} value={publisher} onChange={(e) => setPublisher(e.target.value)} /></label></div><div className="score-header"><span>DERS / SORU</span><span>DOĞRU</span><span>YANLIŞ</span><span>NET</span></div>{SUBJECTS[type].map((subject) => { const score = scores[subject.name] ?? { correct: 0, wrong: 0 }; return <div className="score-row" key={subject.name}><div><strong>{subject.name}</strong><small>{subject.max} soru</small></div>{(['correct', 'wrong'] as const).map((field) => <input key={field} aria-label={`${subject.name} ${field === 'correct' ? 'doğru' : 'yanlış'}`} type="number" min={0} max={subject.max} step={1} required value={score[field]} onChange={(e) => setScores((prev) => ({ ...prev, [subject.name]: { ...score, [field]: e.target.value === '' ? 0 : Number(e.target.value) } }))} />)}<strong>{formatNet(net(score))}</strong></div>; })}<div className="form-total"><span>Toplam netin</span><strong className="highlight">{formatNet(totalNet(scores))}</strong></div><label className="pin-label"><span><LockKeyhole size={15} /> Düzenleme PIN’i</span><input required aria-label="Düzenleme PIN’i" type="password" inputMode="numeric" autoComplete="off" maxLength={128} value={pin} onChange={(e) => setPin(e.target.value)} placeholder="PIN’ini gir" /></label><p className="pin-help">PIN yalnızca sunucuda doğrulanır. Veriler herkese açıktır.</p>{error && <p role="alert" className="form-error">{error}</p>}<button className="ink-button form-submit" disabled={mutation.isPending}><Check size={17} />{mutation.isPending ? 'Kaydediliyor…' : 'Denemeyi kaydet'}</button></form></DialogContent></Dialog>;
+}
+function DeleteDialog({ exam, onClose }: { exam: Exam | null; onClose: () => void }) {
+  const [pin, setPin] = useState(''); const [error, setError] = useState(''); const queryClient = useQueryClient(); const remove = useServerFn(removeExam);
+  useEffect(() => { setPin(''); setError(''); }, [exam]);
+  const mutation = useMutation({ mutationFn: remove, onSuccess: async (result) => { setPin(''); if (!result.ok) { setError(result.error); return; } await queryClient.invalidateQueries({ queryKey: ['exams'] }); onClose(); }, onError: () => { setPin(''); setError('Silme tamamlanamadı. Yeniden dene.'); } });
+  return <Dialog open={!!exam} onOpenChange={(open) => { if (!open && !mutation.isPending) onClose(); }}><DialogContent className="notebook-dialog delete-dialog"><DialogHeader><DialogTitle className="dialog-title">Bu sayfa silinsin mi?</DialogTitle><DialogDescription>{exam?.publisher} · {exam && formatDate(exam.exam_date)}. Bu işlem geri alınamaz.</DialogDescription></DialogHeader><form onSubmit={(e) => { e.preventDefault(); if (exam) mutation.mutate({ data: { id: exam.id, pin } }); }}><label className="pin-label">Düzenleme PIN’i<input aria-label="Silme PIN’i" required type="password" inputMode="numeric" autoComplete="off" maxLength={128} value={pin} onChange={(e) => setPin(e.target.value)} /></label>{error && <p role="alert" className="form-error">{error}</p>}<div className="delete-actions"><button type="button" className="text-button" onClick={onClose}><X size={16} /> Vazgeç</button><button className="ink-button" disabled={mutation.isPending}><Trash2 size={16} />{mutation.isPending ? 'Siliniyor…' : 'Denemeyi sil'}</button></div></form></DialogContent></Dialog>;
 }
